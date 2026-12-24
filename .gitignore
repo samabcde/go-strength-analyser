@@ -44,5 +44,9 @@ gradletasknamecache
 # Machine-specific development configuration
 config/application-dev.local.properties
 
+# IntelliJ IDEA
+.idea/
+*.iml
+
 # MacOS file
 *.DS_Store
