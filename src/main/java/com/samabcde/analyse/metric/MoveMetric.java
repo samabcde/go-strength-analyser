@@ -1,6 +1,5 @@
 package com.samabcde.analyse.metric;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.samabcde.analyse.core.AnalyseKey;
 import lombok.*;
 
@@ -22,16 +21,41 @@ public class MoveMetric {
     @Getter
     private final BigDecimal scoreLead;
     @Getter
+    private final BigDecimal scoreStdev;
+    @Getter
+    private final Long visits;
+    @Getter
+    private final BigDecimal noResultValue;
+    @Getter
+    private final Long rootVisits;
+    @Getter
+    private final BigDecimal rawVarTimeLeft;
+    @Getter
+    private final BigDecimal rawNoResultProb;
+    @Getter
+    @Builder.Default
+    private final List<BigDecimal> ownership = List.of();
+    @Getter
+    @Builder.Default
+    private final List<BigDecimal> ownershipStdev = List.of();
+    @Getter
     private final String bestMove;
     @Getter
     @Builder.Default
-    @JsonIgnore
     private final List<MoveVariation> bestVariations = List.of();
 
     public MoveMetric(AnalyseKey analyseKey, BigDecimal winrate, BigDecimal scoreLead) {
         this.analyseKey = analyseKey;
         this.winrate = winrate;
         this.scoreLead = scoreLead;
+        this.scoreStdev = null;
+        this.visits = null;
+        this.noResultValue = null;
+        this.rootVisits = null;
+        this.rawVarTimeLeft = null;
+        this.rawNoResultProb = null;
+        this.ownership = List.of();
+        this.ownershipStdev = List.of();
         this.bestMove = "";
         this.bestVariations = List.of();
     }
@@ -62,6 +86,10 @@ public class MoveMetric {
 
     public boolean isBlack() {
         return this.getMoveNo() % 2 == 0;
+    }
+
+    public String getOwnershipPerspective() {
+        return isBlack() ? "B" : "W";
     }
 
     public boolean isWhite() {

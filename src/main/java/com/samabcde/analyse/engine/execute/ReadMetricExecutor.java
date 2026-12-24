@@ -27,7 +27,8 @@ public class ReadMetricExecutor extends AbstractExecutor {
                 String line;
                 while ((line = input.readLine()) != null) {
                     log.debug(line);
-                    if (line.startsWith("info move")) {
+                    if (line.startsWith("info move") || line.startsWith("rootInfo ")
+                            || line.startsWith("ownership ") || line.startsWith("ownershipStdev ")) {
                         analyseProcessState.setLastMoveInfo(new MoveInfo(analyseProcessState.getCurrentAnalyseKey(), line));
                     }
                     if (line.equals("= 2")) {

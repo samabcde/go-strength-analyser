@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -79,6 +80,9 @@ class RunKataGoTest {
         runKataGo.run("kata_go", "-runTimeSec=1", "-sgfName=runKataGoTest");
         verify(analyseInfoExporter).export(any());
         verify(analyseResultExporter).export(any());
+        assertThat(fakeKataGo.getAnalysisCommands()).isNotEmpty().allSatisfy(command ->
+                assertThat(command).contains("rootInfo true", "ownership true", "ownershipStdev true",
+                        "movesOwnership true", "movesOwnershipStdev true", "noResultValue true"));
     }
 
 }

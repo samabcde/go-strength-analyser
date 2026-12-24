@@ -4,6 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -31,6 +33,11 @@ public class FakeKataGo extends Process {
     private final AtomicBoolean shouldWriteMoveMetrics = new AtomicBoolean(false);
     private final AtomicBoolean shouldWriteProtocolVersion = new AtomicBoolean(false);
     private final AtomicBoolean exit = new AtomicBoolean(false);
+    private final List<String> analysisCommands = new CopyOnWriteArrayList<>();
+
+    public List<String> getAnalysisCommands() {
+        return List.copyOf(analysisCommands);
+    }
 
     public void start() {
 
@@ -53,6 +60,7 @@ public class FakeKataGo extends Process {
                     String line = "";
                     while ((line = outReader.readLine()) != null) {
                         if (line.startsWith("kata-analyze")) {
+                            analysisCommands.add(line);
                             shouldWriteMoveMetrics.set(true);
                         }
                         if (line.startsWith("protocol_version")) {

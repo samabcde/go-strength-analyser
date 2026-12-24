@@ -92,7 +92,9 @@ public class RunMoveExecutor extends AbstractExecutor {
         // 1 ms = 0.001s
         // 1 centiSec = 0.01s
         int intervalCentiSec = Math.max(analyseTimeMs / 10, 1);
-        output.append("kata-analyze " + intervalCentiSec);
+        output.append("kata-analyze " + intervalCentiSec
+                + " rootInfo true ownership true ownershipStdev true movesOwnership true"
+                + " movesOwnershipStdev true noResultValue true");
         output.newLine();
         output.flush();
         sleep(analyseTimeMs);

@@ -7,6 +7,7 @@ import com.samabcde.analyse.metric.MoveMetrics;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -25,7 +26,7 @@ public class AnalyseProcessState {
     private final AtomicBoolean isCompleteAnalyze = new AtomicBoolean(false);
     private final AtomicReference<MoveInfo> lastMoveInfo = new AtomicReference<>(null);
     private final Map<Integer, String> latestInfoByOrder = new TreeMap<>();
-    private String latestUnrankedInfo;
+    private final Map<String, String> latestRootInfoSections = new LinkedHashMap<>();
     private AnalyseKey accumulatedInfoKey;
     public final List<MoveMetrics> moveMetricsList = new ArrayList<>();
     public final List<MoveInfo> moveInfoList = new ArrayList<>();
@@ -34,23 +35,25 @@ public class AnalyseProcessState {
     public synchronized void setLastMoveInfo(MoveInfo moveInfo) {
         if (!moveInfo.analyseKey().equals(accumulatedInfoKey)) {
             latestInfoByOrder.clear();
-            latestUnrankedInfo = null;
+            latestRootInfoSections.clear();
             accumulatedInfoKey = moveInfo.analyseKey();
         }
-        Arrays.stream(moveInfo.info().split("(?=info move )"))
+        Arrays.stream(moveInfo.info().split("(?=info move |rootInfo |ownership(?:Stdev)? )"))
                 .filter(info -> !info.isBlank())
                 .forEach(info -> {
                     Matcher matcher = ORDER_PATTERN.matcher(info);
                     if (matcher.find()) {
                         latestInfoByOrder.put(Integer.parseInt(matcher.group(1)), info.trim());
-                    } else {
-                        latestUnrankedInfo = info.trim();
+                    } else if (info.startsWith("rootInfo ")) {
+                        latestRootInfoSections.put("rootInfo", info.trim());
+                    } else if (info.startsWith("ownershipStdev ")) {
+                        latestRootInfoSections.put("ownershipStdev", info.trim());
+                    } else if (info.startsWith("ownership ")) {
+                        latestRootInfoSections.put("ownership", info.trim());
                     }
                 });
         List<String> latestInfo = new ArrayList<>(latestInfoByOrder.values());
-        if (latestUnrankedInfo != null) {
-            latestInfo.add(latestUnrankedInfo);
-        }
+        latestInfo.addAll(latestRootInfoSections.values());
         this.lastMoveInfo.set(new MoveInfo(moveInfo.analyseKey(), String.join(" ", latestInfo)));
         notifyAll();
     }
@@ -143,7 +146,7 @@ public class AnalyseProcessState {
     public synchronized MoveInfo getAndResetLastMoveInfo() {
         MoveInfo moveInfo = this.lastMoveInfo.getAndSet(null);
         latestInfoByOrder.clear();
-        latestUnrankedInfo = null;
+        latestRootInfoSections.clear();
         accumulatedInfoKey = null;
         this.notifyAll();
         return moveInfo;
