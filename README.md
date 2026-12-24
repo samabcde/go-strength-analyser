@@ -98,7 +98,10 @@ and 9P is for Profession 9 Dan players, NR is Not Ranked(AlphaGo Master).
 ### Prerequisite
 1. jdk 21 or higher
 2. [KataGo](https://github.com/lightvector/KataGo) is installed
-3. set properties in project folder `config/application-dev.properties`
+3. Run `cp config/application-dev.local.example.properties config/application-dev.local.properties`,
+   then edit the copied file with paths for your machine.
+   The local file is ignored by Git. Do not edit `src/main/resources/application.properties`
+   for machine-specific paths.
 
 ### Build
 In project folder, run 

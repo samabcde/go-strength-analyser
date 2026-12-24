@@ -41,8 +41,8 @@ gradle-app.setting
 ## Cache of project
 gradletasknamecache
 
-# For development, and each user will have different value
-config/application-dev.properties
+# Machine-specific development configuration
+config/application-dev.local.properties
 
 # MacOS file
 *.DS_Store
