@@ -7,13 +7,16 @@ import com.samabcde.analyse.engine.KataGoFactory;
 import com.samabcde.analyse.engine.RunKataGo;
 import com.samabcde.analyse.info.AnalyseInfoExporter;
 import com.samabcde.analyse.info.AnalyseInfoImporter;
+import com.samabcde.analyse.metric.MoveMetric;
 import com.samabcde.analyse.metric.MoveMetricExtractor;
 import com.samabcde.analyse.metric.MoveMetricsScoreCalculator;
+import com.samabcde.analyse.result.AnalyseResult;
 import com.samabcde.analyse.result.AnalyseResultExporter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -79,7 +82,20 @@ class RunKataGoTest {
     public void runSuccess() {
         runKataGo.run("kata_go", "-runTimeSec=1", "-sgfName=runKataGoTest");
         verify(analyseInfoExporter).export(any());
-        verify(analyseResultExporter).export(any());
+        ArgumentCaptor<AnalyseResult> resultCaptor = ArgumentCaptor.forClass(AnalyseResult.class);
+        verify(analyseResultExporter).export(resultCaptor.capture());
+        AnalyseResult result = resultCaptor.getValue();
+        MoveMetric rootMetric = result.getRootMetric();
+        assertThat(rootMetric.getRootVisits()).isEqualTo(1200L);
+        assertThat(rootMetric.getOwnership()).hasSize(361);
+        assertThat(rootMetric.getOwnershipStdev()).hasSize(361);
+        MoveMetric candidateMetric = result.getMoveMetricsList().getFirst().getCandidate();
+        assertThat(candidateMetric.getRootVisits()).isEqualTo(1200L);
+        assertThat(candidateMetric.getOwnership()).hasSize(361);
+        assertThat(candidateMetric.getOwnershipStdev()).hasSize(361);
+        assertThat(candidateMetric.getBestVariations()).hasSize(9);
+        assertThat(candidateMetric.getBestVariations().getFirst().ownership()).hasSize(361);
+        assertThat(candidateMetric.getBestVariations().getFirst().ownershipStdev()).hasSize(361);
         assertThat(fakeKataGo.getAnalysisCommands()).isNotEmpty().allSatisfy(command ->
                 assertThat(command).contains("rootInfo true", "ownership true", "ownershipStdev true",
                         "movesOwnership true", "movesOwnershipStdev true", "noResultValue true"));
