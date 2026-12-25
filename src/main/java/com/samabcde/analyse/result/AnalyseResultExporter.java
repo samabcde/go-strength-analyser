@@ -51,6 +51,8 @@ public class AnalyseResultExporter {
         Game game = SgfParser.parseGame(analyseResult.getMetadata().getSgf());
         GameNode current = game.getFirstMove();
         GameNode variationParent = game.getRootNode();
+        game.getRootNode().addProperty("BS", formatSgfReal(analyseResult.getBlackStrengthScore()));
+        game.getRootNode().addProperty("WS", formatSgfReal(analyseResult.getWhiteStrengthScore()));
         MoveMetric previousPosition = analyseResult.getRootMetric();
         if (previousPosition != null) {
             game.getRootNode().addProperty("XGSA", serializeSgfProperty(new MetricTag(
@@ -296,6 +298,10 @@ public class AnalyseResultExporter {
         defaultFormat.setMinimumFractionDigits(2);
         defaultFormat.setMaximumFractionDigits(2);
         return defaultFormat.format(value).replaceAll("%", "");
+    }
+
+    private static String formatSgfReal(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
 }

@@ -83,7 +83,7 @@ class AnalyseResultExporterTest {
                 .metadata(metadata)
                 .moveMetricsList(moveMetrics)
                 .rootMetric(rootMetric)
-                .gameScore(new GameScore(BigDecimal.ONE, BigDecimal.ONE))
+                .gameScore(new GameScore(new BigDecimal("1234.5"), new BigDecimal("-234.25")))
                 .build();
 
         analyseResultExporter.export(analyseResult);
@@ -96,6 +96,8 @@ class AnalyseResultExporterTest {
         assertTrue(anotherTempDir.resolve("outputFileFolder").resolve("dummy.json").toFile().exists());
 
         Game exportedGame = SgfParser.parseGame(sgfPath);
+        assertTrue(savedSgf.contains("BS[1234.5]"), savedSgf);
+        assertTrue(savedSgf.contains("WS[-234.25]"), savedSgf);
         GameNode firstMove = exportedGame.getFirstMove();
         List<JsonNode> tags = readAnalysisTags(savedSgf);
         JsonNode firstMetrics = tags.stream().filter(tag -> tag.get("kind").asText().equals("metrics")).findFirst().orElseThrow();
