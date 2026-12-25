@@ -1,5 +1,7 @@
 package com.samabcde.analyse;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.samabcde.analyse.core.AnalyseKey;
 import com.samabcde.analyse.core.AnalyseTarget;
 import com.samabcde.analyse.engine.execute.AnalyseProcessState;
@@ -37,12 +39,51 @@ class MoveMetricExtractorTest {
         assertEquals("L15", actual.getBestMove());
         assertEquals(BigDecimal.valueOf(0.00955206), actual.getWinrate());
         assertEquals(BigDecimal.valueOf(-28.424), actual.getScoreLead());
-        assertEquals(List.of(
-                new MoveVariation(0, List.of("L15", "E5", "M15", "C13", "C17", "C18", "D16")),
-                new MoveVariation(1, List.of("H2", "H8", "L15", "L10", "N12", "G9", "M15", "M10", "M11", "C13")),
-                new MoveVariation(2, List.of("G2", "H8", "L15", "G9", "M15", "L10", "M11", "M10", "N11", "N15"))
-        ), actual.getBestVariations().subList(0, 3));
+        assertEquals(List.of("L15", "E5", "M15", "C13", "C17", "C18", "D16"),
+                actual.getBestVariations().getFirst().moves());
+        assertEquals(List.of("H2", "H8", "L15", "L10", "N12", "G9", "M15", "M10", "M11", "C13"),
+                actual.getBestVariations().get(1).moves());
+        assertEquals(List.of("G2", "H8", "L15", "G9", "M15", "L10", "M11", "M10", "N11", "N15"),
+                actual.getBestVariations().get(2).moves());
         assertEquals(9, actual.getBestVariations().size());
+    }
+
+    @Test
+    void GivenKataGoOwnershipOutput_ShouldCaptureRootAndPerMoveMetrics() {
+        String info = "info move Q4 visits 11 edgeVisits 12 prior 0.25 winrate 0.6 scoreLead 3 "
+                + "scoreStdev 4 noResultValue 0.01 order 0 pv Q4 D4 movesOwnership 0.8 -0.5 "
+                + "movesOwnershipStdev 0.1 0.9 "
+                + "info move D4 visits 9 edgeVisits 10 prior 0.75 winrate 0.55 scoreLead 2 "
+                + "scoreStdev 5 noResultValue 0.02 order 1 pv D4 movesOwnership -0.8 0.5 "
+                + "movesOwnershipStdev 0.8 0.2 "
+                + "rootInfo visits 30 rawVarTimeLeft 15.5 rawNoResultProb 0.03 "
+                + "ownership 0.7 -0.5 ownershipStdev 0.2 0.3";
+        MoveInfo moveInfo = new MoveInfo(new AnalyseKey(AnalyseTarget.CANDIDATE, 1, "Q4"), info);
+
+        MoveMetric actual = moveMetricExtractor.extractMoveMetric(moveInfo);
+
+        assertEquals(new BigDecimal("4"), actual.getScoreStdev());
+        assertEquals(11L, actual.getVisits());
+        assertEquals(new BigDecimal("0.01"), actual.getNoResultValue());
+        assertEquals(30L, actual.getRootVisits());
+        assertEquals(new BigDecimal("15.5"), actual.getRawVarTimeLeft());
+        assertEquals(new BigDecimal("0.03"), actual.getRawNoResultProb());
+        assertEquals(List.of(new BigDecimal("0.7"), new BigDecimal("-0.5")), actual.getOwnership());
+        assertEquals(List.of(new BigDecimal("0.2"), new BigDecimal("0.3")), actual.getOwnershipStdev());
+        assertEquals("W", actual.getOwnershipPerspective());
+
+        MoveVariation bestMove = actual.getBestVariations().getFirst();
+        assertEquals("Q4", bestMove.firstMove());
+        assertEquals(12L, bestMove.edgeVisits());
+        assertEquals(new BigDecimal("0.25"), bestMove.prior());
+        assertEquals(List.of(new BigDecimal("0.8"), new BigDecimal("-0.5")), bestMove.ownership());
+        assertEquals(List.of(new BigDecimal("0.1"), new BigDecimal("0.9")), bestMove.ownershipStdev());
+        assertEquals(new BigDecimal("-0.8"), actual.getBestVariations().get(1).ownership().getFirst());
+
+        JsonNode json = new ObjectMapper().valueToTree(actual);
+        assertEquals(2, json.get("bestVariations").size());
+        assertEquals(2, json.get("bestVariations").get(0).get("ownership").size());
+        assertEquals(30, json.get("rootVisits").asInt());
     }
 
     @Test
@@ -86,6 +127,23 @@ class MoveMetricExtractorTest {
         assertEquals(2, actual.getBestVariations().size());
         assertEquals(List.of("G4", "D16", "Q4"), actual.getBestVariations().getFirst().moves());
         assertEquals("H2", actual.getBestVariations().get(1).firstMove());
+    }
+
+    @Test
+    void GivenRootFieldsArriveOnSeparateLines_ShouldKeepAllPositionMetrics() {
+        AnalyseKey analyseKey = new AnalyseKey(AnalyseTarget.CANDIDATE, 1, "Q4");
+        AnalyseProcessState state = new AnalyseProcessState();
+        state.setLastMoveInfo(new MoveInfo(analyseKey, infoLine("Q4", 0, "Q4 D4", "0.4", "-2")));
+        state.setLastMoveInfo(new MoveInfo(analyseKey, "rootInfo visits 25 rawVarTimeLeft 12.5 rawNoResultProb 0.02"));
+        state.setLastMoveInfo(new MoveInfo(analyseKey, "ownership 0.7 -0.5"));
+        state.setLastMoveInfo(new MoveInfo(analyseKey, "ownershipStdev 0.2 0.3"));
+
+        MoveMetric actual = moveMetricExtractor.extractMoveMetric(state.getLastMoveInfo());
+
+        assertEquals(25L, actual.getRootVisits());
+        assertEquals(new BigDecimal("12.5"), actual.getRawVarTimeLeft());
+        assertEquals(List.of(new BigDecimal("0.7"), new BigDecimal("-0.5")), actual.getOwnership());
+        assertEquals(List.of(new BigDecimal("0.2"), new BigDecimal("0.3")), actual.getOwnershipStdev());
     }
 
     @Test
