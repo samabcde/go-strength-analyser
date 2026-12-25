@@ -83,7 +83,7 @@ class AnalyseResultExporterTest {
                 .metadata(metadata)
                 .moveMetricsList(moveMetrics)
                 .rootMetric(rootMetric)
-                .gameScore(new GameScore(BigDecimal.ONE, BigDecimal.ONE))
+                .gameScore(new GameScore(new BigDecimal("1234.5"), new BigDecimal("-234.25")))
                 .build();
 
         analyseResultExporter.export(analyseResult);
@@ -96,6 +96,8 @@ class AnalyseResultExporterTest {
         assertTrue(anotherTempDir.resolve("outputFileFolder").resolve("dummy.json").toFile().exists());
 
         Game exportedGame = SgfParser.parseGame(sgfPath);
+        assertTrue(savedSgf.contains("BS[1234.5]"), savedSgf);
+        assertTrue(savedSgf.contains("WS[-234.25]"), savedSgf);
         GameNode firstMove = exportedGame.getFirstMove();
         List<JsonNode> tags = readAnalysisTags(savedSgf);
         JsonNode firstMetrics = tags.stream().filter(tag -> tag.get("kind").asText().equals("metrics")).findFirst().orElseThrow();
@@ -104,10 +106,26 @@ class AnalyseResultExporterTest {
         assertEquals("metrics", firstMetrics.get("kind").asText());
         assertEquals(1, firstMetrics.get("moveNo").asInt());
         assertEquals("B", firstMetrics.get("mover").asText());
+        assertEquals("W", firstMetrics.get("ownershipPerspective").asText());
         assertEquals(0.6, firstMetrics.get("winrateBlack").asDouble(), 0.000001);
         assertEquals(0.1, firstMetrics.get("deltaWinrateMover").asDouble(), 0.000001);
         assertEquals(2.0, firstMetrics.get("deltaScoreLeadMover").asDouble(), 0.000001);
         assertTrue(firstMetrics.get("followsBest").asBoolean());
+        assertEquals(4.5, firstMetrics.get("scoreStdev").asDouble(), 0.000001);
+        assertEquals(0.02, firstMetrics.get("noResultValue").asDouble(), 0.000001);
+        assertEquals(250, firstMetrics.get("rootVisits").asLong());
+        assertEquals(15.5, firstMetrics.get("rawVarTimeLeft").asDouble(), 0.000001);
+        assertEquals(0.03, firstMetrics.get("rawNoResultProb").asDouble(), 0.000001);
+        assertEquals(2, firstMetrics.get("ownership").size());
+        assertEquals(0.7, firstMetrics.get("ownership").get(0).asDouble(), 0.000001);
+        assertEquals(2, firstMetrics.get("ownershipStdev").size());
+
+        JsonNode rootMetrics = tags.stream().filter(tag -> tag.get("kind").asText().equals("rootMetrics"))
+                .findFirst().orElseThrow();
+        assertEquals(0, rootMetrics.get("moveNo").asInt());
+        assertEquals("B", rootMetrics.get("ownershipPerspective").asText());
+        assertEquals(2, rootMetrics.get("ownership").size());
+        assertEquals(15.5, rootMetrics.get("rawVarTimeLeft").asDouble(), 0.000001);
 
         assertEquals(2, exportedGame.getRootNode().getChildren().size());
         assertEquals(2, firstMove.getChildren().size());
@@ -116,6 +134,11 @@ class AnalyseResultExporterTest {
                 .findFirst().orElseThrow();
         assertEquals("bestVariation", variationMetadata.get("kind").asText());
         assertEquals(1, variationMetadata.get("moveNo").asInt());
+        assertEquals("W", variationMetadata.get("ownershipPerspective").asText());
+        assertEquals(20, variationMetadata.get("visits").asLong());
+        assertEquals(3.0, variationMetadata.get("scoreStdev").asDouble(), 0.000001);
+        assertEquals(2, variationMetadata.get("ownership").size());
+        assertEquals(0.35, variationMetadata.get("ownershipStdev").get(1).asDouble(), 0.000001);
         GameNode bestVariation = exportedGame.getRootNode().getChildren().stream()
                 .filter(node -> "pd".equals(node.getProperty("B")))
                 .findFirst().orElseThrow();
@@ -147,7 +170,7 @@ class AnalyseResultExporterTest {
     }
 
     private static List<JsonNode> readAnalysisTags(String sgf) throws Exception {
-        Matcher matcher = Pattern.compile("XGSA\\[(\\{[^\\]]*})\\]").matcher(sgf);
+        Matcher matcher = Pattern.compile("(?s)XGSA\\[(\\{.*?})\\]").matcher(sgf);
         ObjectMapper objectMapper = new ObjectMapper();
         List<JsonNode> tags = new ArrayList<>();
         while (matcher.find()) {
@@ -171,12 +194,23 @@ class AnalyseResultExporterTest {
                 .analyseKey(new AnalyseKey(target, moveNo, move))
                 .winrate(new BigDecimal(winrate))
                 .scoreLead(new BigDecimal(scoreLead))
+                .scoreStdev(new BigDecimal("4.5"))
+                .visits(100L)
+                .noResultValue(new BigDecimal("0.02"))
+                .rootVisits(250L)
+                .rawVarTimeLeft(new BigDecimal("15.5"))
+                .rawNoResultProb(new BigDecimal("0.03"))
+                .ownership(List.of(new BigDecimal("0.7"), new BigDecimal("-0.5")))
+                .ownershipStdev(List.of(new BigDecimal("0.2"), new BigDecimal("0.3")))
                 .bestMove(variations.isEmpty() ? move : variations.getFirst().firstMove())
                 .bestVariations(variations)
                 .build();
     }
 
     private static MoveVariation variation(int order, String... moves) {
-        return new MoveVariation(order, List.of(moves));
+        return new MoveVariation(order, List.of(moves), 20L, 10L, new BigDecimal("0.55"),
+                new BigDecimal("2.5"), new BigDecimal("3.0"), new BigDecimal("0.01"),
+                new BigDecimal("0.25"), List.of(new BigDecimal("-0.25"), new BigDecimal("0.25")),
+                List.of(new BigDecimal("0.15"), new BigDecimal("0.35")));
     }
 }

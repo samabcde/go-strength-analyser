@@ -51,7 +51,30 @@ public class AnalyseResultExporter {
         Game game = SgfParser.parseGame(analyseResult.getMetadata().getSgf());
         GameNode current = game.getFirstMove();
         GameNode variationParent = game.getRootNode();
+        game.getRootNode().addProperty("BS", formatSgfReal(analyseResult.getBlackStrengthScore()));
+        game.getRootNode().addProperty("WS", formatSgfReal(analyseResult.getWhiteStrengthScore()));
         MoveMetric previousPosition = analyseResult.getRootMetric();
+        if (previousPosition != null) {
+            game.getRootNode().addProperty("XGSA", serializeSgfProperty(new MetricTag(
+                    "go-strength-analyser",
+                    1,
+                    "rootMetrics",
+                    0,
+                    null,
+                    previousPosition.getOwnershipPerspective(),
+                    previousPosition.getBlackWinrate(),
+                    previousPosition.getBlackScoreLead(),
+                    null,
+                    null,
+                    null,
+                    previousPosition.getScoreStdev(),
+                    previousPosition.getNoResultValue(),
+                    previousPosition.getRootVisits(),
+                    previousPosition.getRawVarTimeLeft(),
+                    previousPosition.getRawNoResultProb(),
+                    previousPosition.getOwnership(),
+                    previousPosition.getOwnershipStdev())));
+        }
         int boardSize = Integer.parseInt(game.getProperty("SZ", "19"));
         List<String> playedMoves = SgfParser.toMoveCommands(game);
         List<MoveMetrics> moveMetricsList = analyseResult.getMoveMetricsList();
@@ -95,11 +118,19 @@ public class AnalyseResultExporter {
                     "metrics",
                     moveMetric.getMoveNo(),
                     blackMove ? "B" : "W",
+                    moveMetric.getCandidate().getOwnershipPerspective(),
                     moveMetric.getBlackWinrate(),
                     moveMetric.getBlackScoreLead(),
                     deltaWinrateMover,
                     deltaScoreLeadMover,
-                    followsBest)));
+                    followsBest,
+                    moveMetric.getCandidate().getScoreStdev(),
+                    moveMetric.getCandidate().getNoResultValue(),
+                    moveMetric.getCandidate().getRootVisits(),
+                    moveMetric.getCandidate().getRawVarTimeLeft(),
+                    moveMetric.getCandidate().getRawNoResultProb(),
+                    moveMetric.getCandidate().getOwnership(),
+                    moveMetric.getCandidate().getOwnershipStdev())));
             if (previousPosition != null) {
                 addBestVariationBranches(variationParent, previousPosition.getBestVariations(), moveMetric.getMoveNo(),
                         blackMove ? "B" : "W", boardSize);
@@ -129,7 +160,11 @@ public class AnalyseResultExporter {
         GameNode current = new GameNode(parent);
         current.addProperty(firstColor, toSgfMove(variation.moves().getFirst(), boardSize));
         current.addProperty("XGSA", serializeSgfProperty(new VariationTag(
-                "go-strength-analyser", 1, "bestVariation", moveNo, variation.order() + 1)));
+                "go-strength-analyser", 1, "bestVariation", moveNo, variation.order() + 1,
+                firstColor.equals("B") ? "W" : "B",
+                variation.visits(), variation.edgeVisits(), variation.winrate(), variation.scoreLead(),
+                variation.scoreStdev(), variation.noResultValue(), variation.prior(),
+                variation.ownership(), variation.ownershipStdev())));
         parent.addChild(current);
 
         String color = firstColor.equals("B") ? "W" : "B";
@@ -186,11 +221,19 @@ public class AnalyseResultExporter {
     }
 
     private record MetricTag(String schema, int version, String kind, int moveNo, String mover,
+                             String ownershipPerspective,
                              BigDecimal winrateBlack, BigDecimal scoreLeadBlack, BigDecimal deltaWinrateMover,
-                             BigDecimal deltaScoreLeadMover, Boolean followsBest) {
+                             BigDecimal deltaScoreLeadMover, Boolean followsBest, BigDecimal scoreStdev,
+                             BigDecimal noResultValue, Long rootVisits, BigDecimal rawVarTimeLeft,
+                             BigDecimal rawNoResultProb, List<BigDecimal> ownership,
+                             List<BigDecimal> ownershipStdev) {
     }
 
-    private record VariationTag(String schema, int version, String kind, int moveNo, int rank) {
+    private record VariationTag(String schema, int version, String kind, int moveNo, int rank,
+                                String ownershipPerspective,
+                                Long visits, Long edgeVisits, BigDecimal winrate, BigDecimal scoreLead,
+                                BigDecimal scoreStdev, BigDecimal noResultValue, BigDecimal prior,
+                                List<BigDecimal> ownership, List<BigDecimal> ownershipStdev) {
     }
 
     private void exportToText(AnalyseResult analyseResult) {
@@ -255,6 +298,10 @@ public class AnalyseResultExporter {
         defaultFormat.setMinimumFractionDigits(2);
         defaultFormat.setMaximumFractionDigits(2);
         return defaultFormat.format(value).replaceAll("%", "");
+    }
+
+    private static String formatSgfReal(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
 }

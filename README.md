@@ -143,5 +143,9 @@ points; positive deltas favor the player who just moved):
 first node has an `XGSA` JSON object with `kind: "bestVariation"`, the played move number, and
 its one-based rank. The branch itself contains the full PV as ordinary alternating SGF move nodes.
 
+The root node also stores the overall Go Strength Scores in the application-defined `BS` and
+`WS` properties for Black and White respectively (for example, `BS[1234.5]WS[-234.25]`). These
+property identifiers are not defined by SGF FF[4], so other applications may ignore them.
+
 Set `analysis.sgf.max-variations` in application properties to control the number of complete PV
 branches written per position; it defaults to `3` and accepts values from `0` to `3`.
